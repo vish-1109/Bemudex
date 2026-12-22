@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/platform-Linux-blue)
 ![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 ![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)
-![Version](https://img.shields.io/badge/version-v3.0.1-orange.svg)
+![Version](https://img.shields.io/badge/version-v3.1.0-orange.svg)
 
 **A modern desktop media downloader powered by yt-dlp and FFmpeg, featuring audio/video conversions, metadata tagging, and a self-updating engine.**
 
@@ -48,7 +48,9 @@
 | **Custom Audio Bitrates** | Select preferred audio fidelity: **320 kbps**, **256 kbps**, **192 kbps**, or **128 kbps**. |
 | **Subtitle Embedding** | Option to embed English and original closed captions directly into MP4 containers. |
 | **Parallel Download Queue** | Download playlist items concurrently using a multi-threaded queue with individual item cancel/retry controls. |
-| **One-Click Engine Updater** | Automatically checks for upstream `yt-dlp` updates with one-click atomic updates and rollback protection directly from the sidebar. |
+| **One-Click Engine & App Updater** | Automatically checks for both Bemudex app updates (AppImage in-place swap &amp; `.deb` installer handoff with SHA-256 verification and `.zsync` delta metadata) and upstream `yt-dlp` engine updates. |
+| **Drag-and-Drop URLs** | Drop links directly from your browser anywhere onto the Bemudex window to start analyzing immediately. |
+| **Speed Limit &amp; Parallel Fragments** | Cap download bandwidth and tune parallel fragment downloads in Settings for slower or gigabit connections. |
 | **Automatic Tagging & Covers** | Embeds artist, title, chapter markers, and high-resolution thumbnail artwork directly into media files. |
 | **Smart Clipboard Monitor** | Detects media URLs copied to your clipboard and prompts one-click download analysis. |
 | **Theme Engine & UI Scaling** | 6 built-in themes (Onyx Dark, Minimal Light, Creole Matcha, Lavender Tonic, Masterpiece Red, Imperial Blue) with high-DPI scaling (90% to 175%). |
@@ -61,9 +63,9 @@
 ### 🐧 Linux (Recommended Installers)
 
 #### Debian / Ubuntu / Linux Mint / Pop!_OS (.deb)
-Download `bemudex_3.0.0_amd64.deb` from the [Releases](https://github.com/vish-1109/Bemudex/releases) page and install it:
+Download `bemudex_3.1.0_amd64.deb` from the [Releases](https://github.com/vish-1109/Bemudex/releases) page and install it:
 ```bash
-sudo apt install ./bemudex_3.0.0_amd64.deb
+sudo apt install ./bemudex_3.1.0_amd64.deb
 ```
 *(This automatically resolves and installs all required dependencies including FFmpeg. Alternatively, double-click the `.deb` file in your system software center.)*
 

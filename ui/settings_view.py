@@ -25,7 +25,9 @@ from services.config_manager import (
     load_subtitle_languages, save_subtitle_languages,
     load_auto_subtitles, save_auto_subtitles,
     load_engine_channel, save_engine_channel,
-    load_desktop_notifications, save_desktop_notifications
+    load_desktop_notifications, save_desktop_notifications,
+    load_speed_limit_kbps, save_speed_limit_kbps,
+    load_concurrent_fragments, save_concurrent_fragments
 )
 from core.logger import logger
 from services.dependency_manager import DependencyManager
@@ -396,6 +398,79 @@ class SettingsView(QWidget):
         self.switch_desktop_notify.toggled_state.connect(self._on_desktop_notify_toggled)
         row_notify.addWidget(self.switch_desktop_notify)
         layout.addLayout(row_notify)
+
+        layout.addSpacing(6)
+        layout.addWidget(self._create_divider())
+        layout.addSpacing(6)
+
+        # 2c. Download Speed Limit
+        row_speed = QHBoxLayout()
+        row_speed.setSpacing(16)
+        speed_col = QVBoxLayout()
+        speed_col.setSpacing(2)
+        lbl_speed_title = QLabel("Download Speed Limit")
+        lbl_speed_title.setObjectName("settingsItemTitle")
+        speed_col.addWidget(lbl_speed_title)
+        lbl_speed_desc = QLabel("Cap download bandwidth so Bemudex doesn't saturate slower Wi-Fi.")
+        lbl_speed_desc.setObjectName("settingsItemDesc")
+        lbl_speed_desc.setWordWrap(True)
+        speed_col.addWidget(lbl_speed_desc)
+        row_speed.addLayout(speed_col, 1)
+
+        self.combo_speed_limit = QComboBox()
+        self.combo_speed_limit.setObjectName("settingsComboBox")
+        self.combo_speed_limit.setFixedSize(170, 38)
+        for label, kbps in [
+            ("Unlimited", 0),
+            ("500 KB/s", 500),
+            ("1 MB/s", 1024),
+            ("2 MB/s", 2048),
+            ("5 MB/s", 5120),
+            ("10 MB/s", 10240),
+            ("25 MB/s", 25600),
+        ]:
+            self.combo_speed_limit.addItem(label, kbps)
+        cur_limit = load_speed_limit_kbps()
+        cur_limit_idx = self.combo_speed_limit.findData(cur_limit)
+        if cur_limit_idx >= 0:
+            self.combo_speed_limit.setCurrentIndex(cur_limit_idx)
+        self.combo_speed_limit.currentIndexChanged.connect(self._on_speed_limit_changed)
+        row_speed.addWidget(self.combo_speed_limit)
+        layout.addLayout(row_speed)
+
+        # 2d. Parallel Download Fragments
+        row_frags = QHBoxLayout()
+        row_frags.setSpacing(16)
+        frags_col = QVBoxLayout()
+        frags_col.setSpacing(2)
+        lbl_frags_title = QLabel("Parallel Download Fragments")
+        lbl_frags_title.setObjectName("settingsItemTitle")
+        frags_col.addWidget(lbl_frags_title)
+        lbl_frags_desc = QLabel("Lower this on weak connections or raise it for faster gigabit downloads.")
+        lbl_frags_desc.setObjectName("settingsItemDesc")
+        lbl_frags_desc.setWordWrap(True)
+        frags_col.addWidget(lbl_frags_desc)
+        row_frags.addLayout(frags_col, 1)
+
+        self.combo_fragments = QComboBox()
+        self.combo_fragments.setObjectName("settingsComboBox")
+        self.combo_fragments.setFixedSize(170, 38)
+        for label, count in [
+            ("1 (Gentle)", 1),
+            ("2", 2),
+            ("4", 4),
+            ("8 (Default)", 8),
+            ("12", 12),
+            ("16 (Max)", 16),
+        ]:
+            self.combo_fragments.addItem(label, count)
+        cur_frags = load_concurrent_fragments()
+        cur_frags_idx = self.combo_fragments.findData(cur_frags)
+        if cur_frags_idx >= 0:
+            self.combo_fragments.setCurrentIndex(cur_frags_idx)
+        self.combo_fragments.currentIndexChanged.connect(self._on_fragments_changed)
+        row_frags.addWidget(self.combo_fragments)
+        layout.addLayout(row_frags)
 
         layout.addSpacing(6)
         layout.addWidget(self._create_divider())
@@ -1081,6 +1156,18 @@ class SettingsView(QWidget):
             self.switch_auto_close.setChecked(load_auto_close_panel())
         if hasattr(self, 'switch_desktop_notify'):
             self.switch_desktop_notify.setChecked(load_desktop_notifications())
+        if hasattr(self, 'combo_speed_limit'):
+            sl_idx = self.combo_speed_limit.findData(load_speed_limit_kbps())
+            if sl_idx >= 0 and self.combo_speed_limit.currentIndex() != sl_idx:
+                self.combo_speed_limit.blockSignals(True)
+                self.combo_speed_limit.setCurrentIndex(sl_idx)
+                self.combo_speed_limit.blockSignals(False)
+        if hasattr(self, 'combo_fragments'):
+            fr_idx = self.combo_fragments.findData(load_concurrent_fragments())
+            if fr_idx >= 0 and self.combo_fragments.currentIndex() != fr_idx:
+                self.combo_fragments.blockSignals(True)
+                self.combo_fragments.setCurrentIndex(fr_idx)
+                self.combo_fragments.blockSignals(False)
 
         # Enhancements & Playback
         if hasattr(self, 'switch_compat_mode'):
@@ -1365,6 +1452,18 @@ class SettingsView(QWidget):
         save_desktop_notifications(checked)
         status_msg = "Desktop notifications enabled" if checked else "Desktop notifications disabled"
         self.toast_requested.emit(status_msg, "info")
+
+    def _on_speed_limit_changed(self, _index: int):
+        kbps = int(self.combo_speed_limit.currentData() or 0)
+        save_speed_limit_kbps(kbps)
+        label = self.combo_speed_limit.currentText()
+        self.toast_requested.emit(f"Download speed limit set to {label}", "info")
+
+    def _on_fragments_changed(self, _index: int):
+        count = int(self.combo_fragments.currentData() or 8)
+        save_concurrent_fragments(count)
+        label = self.combo_fragments.currentText()
+        self.toast_requested.emit(f"Parallel fragments set to {label}", "info")
 
     def scroll_to_cookies(self):
         if hasattr(self, 'scroll') and hasattr(self, 'card_cookies'):

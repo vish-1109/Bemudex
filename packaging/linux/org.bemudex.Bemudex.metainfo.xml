@@ -85,6 +85,11 @@
   </keywords>
 
   <releases>
+    <release version="3.1.0" date="2026-12-22">
+      <description>
+        <p>Added seamless in-app self-updater for AppImage and .deb installs with resumable downloads and SHA-256 verification, drag-and-drop URL support anywhere on the window, download speed limit and parallel fragment controls in Settings, AppImage .zsync delta update metadata, and full Qt XCB packaging with an automated headless X11 CI smoke test.</p>
+      </description>
+    </release>
     <release version="3.0.1" date="2026-11-10">
       <description>
         <p>Zero-wait instant downloads with real-time multi-threaded speed tracking, native OS desktop notifications, YouTube bot-check and sign-in helper with one-click cookie configuration, Seal-grade enhancements (Auto-Dub prevention, Universal SRT subtitles), Nightly/Stable engine channels, SponsorBlock integration, 1:1 square artwork cropping, and universal glibc 2.35 AppImage packaging.</p>

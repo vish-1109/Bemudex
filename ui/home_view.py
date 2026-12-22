@@ -153,6 +153,7 @@ class HomeView(QWidget):
 
         self.input_url = QLineEdit()
         self.input_url.setObjectName("urlInput")
+        self.input_url.setAcceptDrops(False)  # Let drops bubble to MainWindow for instant analysis
         self.input_url.setPlaceholderText(self.PLACEHOLDER_URLS[0])
         self.input_url.textChanged.connect(self._on_url_text_changed)
         self.input_url.returnPressed.connect(self._on_fetch_clicked)
@@ -187,7 +188,7 @@ class HomeView(QWidget):
         lbl_kbd.setObjectName("urlHintKbd")
         hint_row.addWidget(lbl_kbd)
 
-        lbl_or = QLabel("or click Fetch to analyze the link")
+        lbl_or = QLabel("or click Fetch / drag & drop a link anywhere")
         lbl_or.setObjectName("urlHintText")
         hint_row.addWidget(lbl_or)
         hint_row.addStretch()
@@ -918,6 +919,18 @@ class HomeView(QWidget):
                 pass
             self.set_video_folder(chosen)
             save_video_folder(chosen)
+
+    def handle_dropped_url(self, raw_url: str):
+        """Populates the URL field with a dropped link and immediately starts analysis."""
+        url = clean_media_url((raw_url or "").strip())
+        if not url:
+            return
+        self._debounce_timer.stop()
+        self.input_url.blockSignals(True)
+        self.input_url.setText(url)
+        self.input_url.blockSignals(False)
+        self._last_fetched_url = ""
+        self._on_fetch_clicked()
 
     def _on_fetch_clicked(self):
         self.hide_bot_helper()

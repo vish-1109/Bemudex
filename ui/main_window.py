@@ -17,7 +17,8 @@ from services.auth_helper import is_bot_or_auth_error
 from services.config_manager import (
     load_theme, load_auto_close_panel, load_ui_scale, load_check_updates_on_launch,
     load_crop_artwork, load_sponsorblock_enabled, load_compatibility_mode,
-    load_subtitle_languages, load_auto_subtitles
+    load_subtitle_languages, load_auto_subtitles,
+    load_speed_limit_kbps, load_concurrent_fragments
 )
 from ui.sidebar import Sidebar
 from ui.home_view import HomeView
@@ -62,6 +63,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"Bemudex {VERSION}")
         self.resize(1180, 740)
         self.setMinimumSize(930, 620)
+        self.setAcceptDrops(True)
 
         self._set_app_icon()
         self._init_ui()
@@ -598,6 +600,9 @@ class MainWindow(QMainWindow):
         compat_mode = self.current_payload.get('compatibility_mode', load_compatibility_mode())
         sub_langs = self.current_payload.get('subtitle_languages', load_subtitle_languages())
         auto_subs = self.current_payload.get('auto_subtitles', load_auto_subtitles())
+        speed_limit_kbps = load_speed_limit_kbps()
+        ratelimit_bps = (speed_limit_kbps * 1024) if speed_limit_kbps > 0 else None
+        concurrent_frags = load_concurrent_fragments()
 
         self.current_worker = DownloadWorker(
             download_id=dl_id,
@@ -618,7 +623,9 @@ class MainWindow(QMainWindow):
             sponsorblock=sb_enabled,
             compatibility_mode=compat_mode,
             subtitles_langs=sub_langs,
-            auto_subtitles=auto_subs
+            auto_subtitles=auto_subs,
+            ratelimit=ratelimit_bps,
+            concurrent_fragments=concurrent_frags
         )
         self.current_worker.progress.connect(self._on_download_progress)
         self.current_worker.finished.connect(self._on_download_finished)
@@ -812,6 +819,44 @@ class MainWindow(QMainWindow):
         if self.current_worker and self.current_worker.isRunning():
             self.home_view.set_status("Cancelling active download...")
             self.current_worker.cancel()
+
+    @staticmethod
+    def _extract_dropped_url(mime_data) -> str:
+        if mime_data is None:
+            return ""
+        if mime_data.hasUrls():
+            for qurl in mime_data.urls():
+                if qurl.scheme().lower() in ("http", "https"):
+                    return qurl.toString().strip()
+        if mime_data.hasText():
+            text = mime_data.text().strip()
+            first_line = text.splitlines()[0].strip() if text else ""
+            if first_line.lower().startswith(("http://", "https://")):
+                return first_line
+        return ""
+
+    def dragEnterEvent(self, event):
+        if self._extract_dropped_url(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event):
+        if self._extract_dropped_url(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        url = self._extract_dropped_url(event.mimeData())
+        if not url:
+            event.ignore()
+            return
+        event.acceptProposedAction()
+        self.sidebar.set_active_page("home")
+        self.stack.setCurrentIndex(0)
+        self.home_view.handle_dropped_url(url)
+        self.show_toast("Link dropped — analyzing...", "info")
 
     def closeEvent(self, event):
         if self.current_worker and self.current_worker.isRunning():

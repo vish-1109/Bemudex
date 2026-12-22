@@ -1,3 +1,3 @@
-VERSION = "v3.0.1"
-BUILD = "2026.11.10"
+VERSION = "v3.1.0"
+BUILD = "2026.12.22"
 RELEASE_CHANNEL = "stable"

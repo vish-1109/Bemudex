@@ -18,7 +18,8 @@ class DownloadWorker(QThread):
                  embed_subtitles: bool = False, playlist_index: int = None, is_playlist: bool = None,
                  crop_artwork: bool = True, sponsorblock: bool = False,
                  compatibility_mode: bool = False, subtitles_langs: str = 'en, en-US, en-GB',
-                 auto_subtitles: bool = True):
+                 auto_subtitles: bool = True, ratelimit: int = None,
+                 concurrent_fragments: int = 8):
         super().__init__()
         self.download_id = download_id
         self.url = url.strip()
@@ -39,6 +40,8 @@ class DownloadWorker(QThread):
         self.compatibility_mode = compatibility_mode
         self.subtitles_langs = subtitles_langs
         self.auto_subtitles = auto_subtitles
+        self.ratelimit = ratelimit
+        self.concurrent_fragments = concurrent_fragments
         self.last_error = ""
         self.stop_event = threading.Event()
         self._done_event = threading.Event()
@@ -94,7 +97,9 @@ class DownloadWorker(QThread):
                 sponsorblock=self.sponsorblock,
                 compatibility_mode=self.compatibility_mode,
                 subtitles_langs=self.subtitles_langs,
-                auto_subtitles=self.auto_subtitles
+                auto_subtitles=self.auto_subtitles,
+                ratelimit=self.ratelimit,
+                concurrent_fragments=self.concurrent_fragments
             )
             # Block until start_download's daemon thread completes and triggers on_done
             self._done_event.wait()

@@ -156,7 +156,7 @@ def start_download(url, folder, download_type, quality, on_progress, on_log, on_
                    embed_subtitles=False, is_playlist=None,
                    crop_artwork=True, sponsorblock=False,
                    compatibility_mode=False, subtitles_langs='en, en-US, en-GB',
-                   auto_subtitles=True):
+                   auto_subtitles=True, concurrent_fragments=8):
     url = clean_media_url(url)
     downloaded_files = []
     append_lock = threading.Lock()
@@ -447,11 +447,10 @@ def start_download(url, folder, download_type, quality, on_progress, on_log, on_
                     'logger': EntryLogger(),
                     'retries': 3,
                     'fragment_retries': 3,
-                    'concurrent_fragment_downloads': 8,
                     'overwrites': True,
                     **get_base_ydl_opts()
                 }
-                
+                worker_opts['concurrent_fragment_downloads'] = max(1, min(16, int(concurrent_fragments or 8)))
                 if ratelimit:
                     worker_opts['ratelimit'] = ratelimit
 
@@ -684,11 +683,10 @@ def start_download(url, folder, download_type, quality, on_progress, on_log, on_
                     'logger': SingleLogger(),
                     'retries': 3,
                     'fragment_retries': 3,
-                    'concurrent_fragment_downloads': 8,
                     'overwrites': True,
                     **get_base_ydl_opts()
                 }
-                
+                ydl_opts['concurrent_fragment_downloads'] = max(1, min(16, int(concurrent_fragments or 8)))
                 if ratelimit:
                     ydl_opts['ratelimit'] = ratelimit
 

@@ -406,6 +406,46 @@ def save_desktop_notifications(enabled: bool):
         logger.error(f"Error saving desktop_notifications: {e}")
 
 
+def load_speed_limit_kbps() -> int:
+    """Returns download speed limit in KB/s (0 means unlimited)."""
+    try:
+        config = load_config()
+        val = int(config.get("speed_limit_kbps", 0))
+        return max(0, val)
+    except Exception as e:
+        logger.error(f"Error loading speed_limit_kbps: {e}")
+        return 0
+
+
+def save_speed_limit_kbps(kbps: int):
+    try:
+        config = load_config()
+        config["speed_limit_kbps"] = max(0, int(kbps))
+        save_config(config)
+    except Exception as e:
+        logger.error(f"Error saving speed_limit_kbps: {e}")
+
+
+def load_concurrent_fragments() -> int:
+    """Returns number of parallel download fragments (1-16, default 8)."""
+    try:
+        config = load_config()
+        val = int(config.get("concurrent_fragments", 8))
+        return max(1, min(16, val))
+    except Exception as e:
+        logger.error(f"Error loading concurrent_fragments: {e}")
+        return 8
+
+
+def save_concurrent_fragments(count: int):
+    try:
+        config = load_config()
+        config["concurrent_fragments"] = max(1, min(16, int(count)))
+        save_config(config)
+    except Exception as e:
+        logger.error(f"Error saving concurrent_fragments: {e}")
+
+
 
 
 

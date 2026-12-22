@@ -110,6 +110,10 @@ if [ -f "build/runtime-x86_64" ]; then
     RUNTIME_OPT="--runtime-file build/runtime-x86_64"
 fi
 
-$APPIMAGE_TOOL $RUNTIME_OPT build/AppDir dist/Bemudex-x86_64.AppImage
+UPDATE_INFO="gh-releases-zsync|vish-1109|Bemudex|latest|Bemudex-*x86_64.AppImage.zsync"
+$APPIMAGE_TOOL $RUNTIME_OPT -u "$UPDATE_INFO" build/AppDir dist/Bemudex-x86_64.AppImage
+for zfile in Bemudex-*.AppImage.zsync; do
+    [ -f "$zfile" ] && mv -f "$zfile" dist/
+done
 
 echo "🎉 AppImage built successfully at dist/Bemudex-x86_64.AppImage"
