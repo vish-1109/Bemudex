@@ -46,6 +46,7 @@ class SettingsView(QWidget):
     ui_scale_changed = pyqtSignal(int)
     toast_requested = pyqtSignal(str, str)
     engine_status_changed = pyqtSignal(dict)
+    app_update_check_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1003,15 +1004,47 @@ class SettingsView(QWidget):
 
         layout.addSpacing(6)
 
-        # Open Repository button
+        # App update status line
+        self.lbl_app_update_status = QLabel("Click to check GitHub Releases for a newer version of Bemudex.")
+        self.lbl_app_update_status.setObjectName("settingsItemDesc")
+        self.lbl_app_update_status.setWordWrap(True)
+        layout.addWidget(self.lbl_app_update_status)
+
+        # Action row: Check/Update App + Open Repository
+        about_btn_row = QHBoxLayout()
+        about_btn_row.setSpacing(10)
+
+        self.btn_check_app_update = QPushButton("Check for App Updates")
+        self.btn_check_app_update.setObjectName("btnSettingsPrimary")
+        self.btn_check_app_update.setFixedHeight(36)
+        self.btn_check_app_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_check_app_update.clicked.connect(self._on_check_app_update_clicked)
+        about_btn_row.addWidget(self.btn_check_app_update)
+
         btn_repo = QPushButton("Open GitHub Repository")
         btn_repo.setObjectName("btnSettingsAction")
         btn_repo.setFixedHeight(36)
         btn_repo.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_repo.clicked.connect(lambda: open_url_in_browser("https://github.com/vish-1109/Bemudex"))
-        layout.addWidget(btn_repo, 0, Qt.AlignmentFlag.AlignLeft)
+        about_btn_row.addWidget(btn_repo)
+        about_btn_row.addStretch()
+
+        layout.addLayout(about_btn_row)
 
         self.content_layout.addWidget(card)
+
+    def _on_check_app_update_clicked(self):
+        self.btn_check_app_update.setEnabled(False)
+        self.btn_check_app_update.setText("Checking...")
+        self.lbl_app_update_status.setText("Checking GitHub Releases for updates...")
+        self.app_update_check_requested.emit()
+
+    def set_app_update_status(self, text: str, button_text: str = "Check for App Updates", enabled: bool = True):
+        if hasattr(self, "lbl_app_update_status"):
+            self.lbl_app_update_status.setText(text)
+        if hasattr(self, "btn_check_app_update"):
+            self.btn_check_app_update.setText(button_text)
+            self.btn_check_app_update.setEnabled(enabled)
 
     def _create_divider(self) -> QFrame:
         div = QFrame()

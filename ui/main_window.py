@@ -28,8 +28,14 @@ from ui.styles import get_stylesheet
 from ui.themes import get_theme, create_theme_palette
 from ui.toast import ToastManager
 from ui.confirm_dialog import ConfirmDialog
+from ui.update_dialog import UpdateAvailableDialog
+from ui.linux_desktop import open_url_in_browser
+from services.app_updater import AppUpdater
 from workers.download_worker import DownloadWorker
 from workers.engine_worker import EngineCheckWorker
+from workers.app_update_worker import (
+    AppUpdateCheckWorker, AppUpdateDownloadWorker, AppUpdateInstallWorker
+)
 from yt_dlp.utils import sanitize_filename
 
 
@@ -42,6 +48,16 @@ class MainWindow(QMainWindow):
         self.current_worker = None      # active DownloadWorker
         self.current_payload = None     # payload dict of currently downloading item
         self.id_counter = 0
+
+        # App self-updater state (kept on MainWindow so downloads survive closing dialog)
+        self.app_updater = AppUpdater()
+        self._app_update_info = None
+        self._app_update_downloaded_path = None
+        self._app_update_dialog = None
+        self._app_update_check_worker = None
+        self._app_update_download_worker = None
+        self._app_update_install_worker = None
+        self._app_update_manual_check = False
 
         self.setWindowTitle(f"Bemudex {VERSION}")
         self.resize(1180, 740)
@@ -73,6 +89,7 @@ class MainWindow(QMainWindow):
         # Check for updates on launch if configured
         if load_check_updates_on_launch():
             QTimer.singleShot(1600, self._check_updates_on_launch)
+            QTimer.singleShot(2600, self._check_app_updates_on_launch)
 
     def _set_app_icon(self):
         icon_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'assets', 'bemudex_256.png')
@@ -178,6 +195,7 @@ class MainWindow(QMainWindow):
         self.settings_view.ui_scale_changed.connect(self.apply_ui_scale)
         self.settings_view.toast_requested.connect(self.show_toast)
         self.settings_view.engine_status_changed.connect(self._on_engine_status_changed)
+        self.settings_view.app_update_check_requested.connect(self._on_manual_app_update_check)
         self.sidebar.engine_check_finished.connect(self._on_sidebar_engine_checked)
         self.sidebar.engine_updated.connect(self._on_sidebar_engine_updated)
 
@@ -235,6 +253,208 @@ class MainWindow(QMainWindow):
         self._launch_check_worker = EngineCheckWorker(self)
         self._launch_check_worker.checked.connect(self._on_launch_check_finished)
         self._launch_check_worker.start()
+
+    # ── Application Self-Updater (BitChord-style) ──
+    def _check_app_updates_on_launch(self):
+        """Silently checks GitHub Releases for a newer Bemudex version after launch."""
+        self._start_app_update_check(manual=False)
+
+    @pyqtSlot()
+    def _on_manual_app_update_check(self):
+        """Handles manual 'Check for App Updates' button click in Settings."""
+        if self._app_update_download_worker and self._app_update_download_worker.isRunning():
+            self._open_app_update_dialog()
+            self.settings_view.set_app_update_status(
+                f"Downloading Bemudex {self._app_update_info.get('latest_version', '')}...",
+                button_text="View Progress",
+                enabled=True,
+            )
+            return
+        if self._app_update_downloaded_path and self._app_update_info:
+            self._open_app_update_dialog(state="ready")
+            self.settings_view.set_app_update_status(
+                f"Bemudex {self._app_update_info.get('latest_version', '')} is ready to install.",
+                button_text="Install Update",
+                enabled=True,
+            )
+            return
+        self._start_app_update_check(manual=True)
+
+    def _start_app_update_check(self, manual: bool = False):
+        if self._app_update_check_worker and self._app_update_check_worker.isRunning():
+            return
+        self._app_update_manual_check = manual
+        self._app_update_check_worker = AppUpdateCheckWorker(updater=self.app_updater, parent=self)
+        self._app_update_check_worker.checked.connect(self._on_app_update_checked)
+        self._app_update_check_worker.start()
+
+    @pyqtSlot(dict)
+    def _on_app_update_checked(self, res: dict):
+        manual = self._app_update_manual_check
+        self._app_update_manual_check = False
+
+        if res.get("status") != "success":
+            if manual:
+                msg = res.get("message", "Could not check for updates.")
+                self.settings_view.set_app_update_status(msg, button_text="Check for App Updates", enabled=True)
+                self.show_toast("Could not check for updates (check your connection).", "error")
+            return
+
+        if not res.get("update_available"):
+            ver = res.get("current_version", VERSION)
+            self.settings_view.set_app_update_status(
+                f"Bemudex is up to date ({ver}).",
+                button_text="Check for App Updates",
+                enabled=True,
+            )
+            if manual:
+                self.show_toast(f"You're on the latest version ({ver})", "success")
+            return
+
+        self._app_update_info = res
+        latest = res.get("latest_version", "")
+        self.settings_view.set_app_update_status(
+            f"Update available: Bemudex {latest}",
+            button_text="Update Now",
+            enabled=True,
+        )
+        self._open_app_update_dialog(state="available")
+
+    def _open_app_update_dialog(self, state: str | None = None):
+        if not self._app_update_info:
+            return
+        theme_id = self.home_view.theme.id if hasattr(self, "home_view") and hasattr(self.home_view, "theme") else load_theme()
+        if self._app_update_dialog is None:
+            dlg = UpdateAvailableDialog(self._app_update_info, parent=self, theme_id=theme_id)
+            dlg.download_requested.connect(self._on_app_update_download_requested)
+            dlg.cancel_requested.connect(self._on_app_update_cancel_requested)
+            dlg.install_requested.connect(self._on_app_update_install_requested)
+            dlg.open_release_requested.connect(self._on_app_update_open_release)
+            self._app_update_dialog = dlg
+        if state:
+            self._app_update_dialog.set_state(state)
+        self._app_update_dialog.center_on_parent()
+        self._app_update_dialog.show()
+        self._app_update_dialog.raise_()
+        self._app_update_dialog.activateWindow()
+
+    @pyqtSlot()
+    def _on_app_update_download_requested(self):
+        if not self._app_update_info:
+            return
+        if self._app_update_download_worker and self._app_update_download_worker.isRunning():
+            return
+        if self._app_update_dialog:
+            self._app_update_dialog.set_state("downloading")
+            self._app_update_dialog.set_progress(0, self._app_update_info.get("asset_size") or 0, 0.0)
+        self.settings_view.set_app_update_status(
+            f"Downloading Bemudex {self._app_update_info.get('latest_version', '')}...",
+            button_text="View Progress",
+            enabled=True,
+        )
+        self._app_update_download_worker = AppUpdateDownloadWorker(
+            self._app_update_info,
+            updater=self.app_updater,
+            parent=self,
+        )
+        self._app_update_download_worker.progress.connect(self._on_app_update_progress)
+        self._app_update_download_worker.finished_download.connect(self._on_app_update_downloaded)
+        self._app_update_download_worker.start()
+
+    @pyqtSlot(int, int, float)
+    def _on_app_update_progress(self, done: int, total: int, frac: float):
+        if self._app_update_dialog:
+            self._app_update_dialog.set_progress(done, total, frac)
+
+    @pyqtSlot(dict)
+    def _on_app_update_downloaded(self, res: dict):
+        status = res.get("status")
+        if status == "cancelled":
+            if self._app_update_dialog:
+                self._app_update_dialog.set_state("available")
+            if self._app_update_info:
+                self.settings_view.set_app_update_status(
+                    f"Update available: Bemudex {self._app_update_info.get('latest_version', '')}",
+                    button_text="Update Now",
+                    enabled=True,
+                )
+            return
+
+        if status != "success":
+            msg = res.get("message", "Download failed.")
+            if self._app_update_dialog:
+                self._app_update_dialog.set_state("failed", msg)
+            self.settings_view.set_app_update_status(
+                f"Update download failed: {msg}",
+                button_text="Retry Update",
+                enabled=True,
+            )
+            self.show_toast("App update download failed.", "error")
+            return
+
+        self._app_update_downloaded_path = res.get("file_path")
+        latest = res.get("version", "")
+        if self._app_update_dialog:
+            self._app_update_dialog.set_state("ready")
+            self._app_update_dialog.center_on_parent()
+            self._app_update_dialog.show()
+            self._app_update_dialog.raise_()
+        self.settings_view.set_app_update_status(
+            f"Bemudex {latest} is downloaded and verified.",
+            button_text="Install Update",
+            enabled=True,
+        )
+        self.show_toast(f"Bemudex {latest} ready to install!", "success")
+
+    @pyqtSlot()
+    def _on_app_update_cancel_requested(self):
+        if self._app_update_download_worker and self._app_update_download_worker.isRunning():
+            self._app_update_download_worker.cancel()
+
+    @pyqtSlot()
+    def _on_app_update_install_requested(self):
+        if not self._app_update_downloaded_path:
+            return
+        if self._app_update_install_worker and self._app_update_install_worker.isRunning():
+            return
+        if self._app_update_dialog:
+            self._app_update_dialog.set_state("installing")
+        self._app_update_install_worker = AppUpdateInstallWorker(
+            self._app_update_downloaded_path,
+            updater=self.app_updater,
+            parent=self,
+        )
+        self._app_update_install_worker.installed.connect(self._on_app_update_installed)
+        self._app_update_install_worker.start()
+
+    @pyqtSlot(dict)
+    def _on_app_update_installed(self, res: dict):
+        status = res.get("status")
+        if status == "cancelled":
+            if self._app_update_dialog:
+                self._app_update_dialog.set_state("ready")
+            return
+
+        if status != "success":
+            msg = res.get("message", "Installation failed.")
+            if self._app_update_dialog:
+                self._app_update_dialog.set_state("failed", msg)
+            self.show_toast(msg, "error")
+            return
+
+        self._app_update_downloaded_path = None
+        if self._app_update_dialog:
+            self._app_update_dialog.hide()
+        launched = self.app_updater.relaunch()
+        if launched:
+            QApplication.quit()
+        else:
+            self.show_toast("Update installed! Please restart Bemudex.", "success")
+
+    @pyqtSlot()
+    def _on_app_update_open_release(self):
+        url = (self._app_update_info or {}).get("release_url") or self.app_updater.releases_page_url
+        open_url_in_browser(url)
 
     @pyqtSlot(dict)
     def _on_launch_check_finished(self, res: dict):
@@ -597,4 +817,9 @@ class MainWindow(QMainWindow):
         if self.current_worker and self.current_worker.isRunning():
             self.current_worker.cancel()
             self.current_worker.wait(1500)
+        if self._app_update_download_worker and self._app_update_download_worker.isRunning():
+            self._app_update_download_worker.cancel()
+            self._app_update_download_worker.wait(1500)
+        if self._app_update_check_worker and self._app_update_check_worker.isRunning():
+            self._app_update_check_worker.wait(1000)
         event.accept()

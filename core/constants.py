@@ -21,3 +21,9 @@ YT_DLP_ENGINE_DIR = os.path.join(YT_DLP_ENGINE_PARENT_DIR, "yt_dlp")
 YT_DLP_ENGINE_BACKUP_DIR = os.path.join(YT_DLP_ENGINE_PARENT_DIR, "yt_dlp_backup")
 YT_DLP_ENGINE_STAGE_DIR = os.path.join(YT_DLP_ENGINE_PARENT_DIR, "temp_stage")
 
+# Bemudex application self-updater endpoints and cache
+APP_UPDATE_REPO = "vish-1109/Bemudex"
+APP_LATEST_RELEASE_URL = f"https://api.github.com/repos/{APP_UPDATE_REPO}/releases/latest"
+APP_RELEASES_PAGE_URL = f"https://github.com/{APP_UPDATE_REPO}/releases"
+APP_UPDATE_CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "bemudex", "updates")
+

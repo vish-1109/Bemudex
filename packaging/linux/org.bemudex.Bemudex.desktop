@@ -6,5 +6,5 @@ Icon=org.bemudex.Bemudex
 Terminal=false
 Type=Application
 StartupWMClass=org.bemudex.Bemudex
-Categories=AudioVideo;Network;Utility;
+Categories=AudioVideo;
 Keywords=downloader;video;audio;music;playlist;youtube;yt-dlp;ffmpeg;

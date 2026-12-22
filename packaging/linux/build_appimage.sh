@@ -45,6 +45,15 @@ mkdir -p build/AppDir/usr/share/metainfo
 # Copy the entire collection built by PyInstaller to AppDir's usr/bin/
 cp -r dist/Bemudex/* build/AppDir/usr/bin/
 
+# Fail fast if critical Qt XCB platform dependencies were not collected by PyInstaller
+for required_lib in libxkbcommon-x11.so.0 libxkbcommon.so.0 libxcb-xkb.so.1 libxcb-cursor.so.0; do
+    if [ ! -e "build/AppDir/usr/bin/_internal/${required_lib}" ]; then
+        echo "❌ Missing required Qt XCB runtime library in bundle: ${required_lib}"
+        echo "   Ensure the corresponding OS package (e.g. libxkbcommon-x11-0, libxcb-xkb1, libxcb-cursor0) is installed before building."
+        exit 1
+    fi
+done
+
 # Copy desktop and icon assets
 cp packaging/linux/org.bemudex.Bemudex.desktop build/AppDir/usr/share/applications/
 cp assets/bemudex_256.png build/AppDir/usr/share/pixmaps/org.bemudex.Bemudex.png
